@@ -29,7 +29,7 @@
 - **프로젝트** : Python, Streamlit, TensorFlow, LoRA, OpenAI API, Arduino
 
 ## 📂 폴더 구조
-    ├── index.html   # 포트폴리오 메인 페이지  
-    ├── lib/         # 스타일, 스크립트  
-    ├── img/         # 이미지  
-    └── project/     # 프로젝트별 소스와 README  
+    ├── index.html   # 포트폴리오 메인 페이지  
+    ├── lib/         # 스타일, 스크립트  
+    ├── img/         # 이미지  
+    └── project/     # 프로젝트별 소스와 README  
