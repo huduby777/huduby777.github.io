@@ -4,11 +4,10 @@
 
 ![마음 봄 화면](../../img/mind_img.png)
 
----
 
 ## 📌 프로젝트 개요
 
-학업, 친구 관계, 진로, 가족 갈등 등으로 마음이 힘들어도 자신의 감정을 말로 꺼내거나 정확히 정리하기는 쉽지 않다. 고등학생 딸이 감정적으로 힘들어하는 모습을 보며 **"감정을 기록하고 스스로 돌아볼 수 있는 앱"** 의 필요성을 느껴 대학 과제로 prototype을 제작했다.
+학업, 친구 관계, 진로, 가족 갈등 등으로 마음이 힘들어도 자신의 감정을 말로 꺼내거나 정확히 정리하기는 쉽지 않다. 고등학생 딸이 감정적으로 힘들어하는 모습을 보며 **"감정을 기록하고 스스로 돌아볼 수 있는 앱"** 의 필요성을 느껴 학교 과제로 그 prototype을 제작했다.
 
 사용자가 오늘의 기분이나 있었던 일을 입력하면 **직접 학습한 LoRA 감정 분류 모델**이 감정을 분류해 Google Sheets에 저장하고, 최근 30일의 기록을 바탕으로 **OpenAI API**가 부드러운 회고 문장과 작은 실천 제안을 만들어 준다.
 
@@ -56,16 +55,31 @@
 [OUTPUT]  감정 분류 결과 / 마음 상태 분포 / 공감 레터 / 작은 실천 제안
 ```
 
+## 📁 폴더 구조
+
+```text
+01_project_mind/
+├── .streamlit/
+│   ├── config.toml      # 정적 파일 제공 기능 켜기
+│   └── secrets.toml     # Google Apps Script URL, OpenAI API Key (※ 공개 저장소에 올리지 않기)
+├── lora_model/          # LoRA 학습 결과 (adapter, tokenizer, label_map)
+├── static/              # 감정 아이콘 SVG 파일
+├── lib/
+│   ├── emotion.py       # LoRA 모델 로드 및 감정 예측 함수
+│   └── fun_lib.py       # Google Sheet 연동, GPT 리포트, HTML 컴포넌트 함수
+└── main.py              # Streamlit 웹앱 시작 파일
+```
+
 ## ⭐ 주요 함수
 
-| 함수 | 파일 | 역할 |
-|---|---|---|
-| **`predict_emotion(text, top_k)`** | `lib/emotion.py` | 문장을 토큰화해 LoRA 모델로 추론하고 확률 상위 `top_k`개 감정 반환 |
-| **`save_emotion_log(txt, lora_data)`** | `lib/fun_lib.py` | 감정 분류 결과를 대분류/세부 감정으로 나눠 Apps Script(`doPost`)로 전송 |
-| **`load_emotion_log()`** | `lib/fun_lib.py` | Apps Script(`doGet`)에서 최근 30일 기록을 조회 |
-| **`generate_emotion_report_with_gpt(summary, recent_texts, N)`** | `lib/fun_lib.py` | 감정 요약과 최근 문장으로 공감 레터(JSON) 생성 |
-| **`mind_text_list(df_list)`** / **`letter_box(str_json)`** | `lib/fun_lib.py` | 최근 기록 카드와 공감 레터 HTML 컴포넌트 생성 |
-| **`load_emotion_log_cached()`** | `main.py` | `@st.cache_data(ttl=60)`로 시트 조회 결과를 60초간 재사용 |
+| 함수                                                               | 파일               | 역할                                                 |
+| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------- |
+| **`predict_emotion(text, top_k)`**                               | `lib/emotion.py` | 문장을 토큰화해 LoRA 모델로 추론하고 확률 상위 `top_k`개 감정 반환        |
+| **`save_emotion_log(txt, lora_data)`**                           | `lib/fun_lib.py` | 감정 분류 결과를 대분류/세부 감정으로 나눠 Apps Script(`doPost`)로 전송 |
+| **`load_emotion_log()`**                                         | `lib/fun_lib.py` | Apps Script(`doGet`)에서 최근 30일 기록을 조회               |
+| **`generate_emotion_report_with_gpt(summary, recent_texts, N)`** | `lib/fun_lib.py` | 감정 요약과 최근 문장으로 공감 레터(JSON) 생성                      |
+| **`mind_text_list(df_list)`** / **`letter_box(str_json)`**       | `lib/fun_lib.py` | 최근 기록 카드와 공감 레터 HTML 컴포넌트 생성                       |
+| **`load_emotion_log_cached()`**                                  | `main.py`        | `@st.cache_data(ttl=60)`로 시트 조회 결과를 60초간 재사용       |
 
 ## 💻 코드 스니펫
 
@@ -118,7 +132,7 @@ def save_emotion_log(txt, lora_data, weather=""):
 
 ### 3. OpenAI 공감 레터 — `generate_emotion_report_with_gpt()`
 
-모델에는 **감정 요약과 가장 최근 문장**만 전달하였고, 프롬프트가 지켜야 할  안전 기준을 명시했다.
+모델에는 **감정 요약과 가장 최근 문장**만 전달하였고, 프롬프트가 지켜야 할 안전 기준을 명시했다.
 
 ```python
 response = client.responses.create(model="gpt-5-mini", input=prompt)
@@ -137,30 +151,7 @@ return response.output_text   # {"title", "message", "suggestion"} JSON
 }
 ```
 
-### 4. 캐시와 세션 상태로 API 호출 줄이기
-
-Streamlit은 화면이 갱신될 때마다 코드를 처음부터 다시 실행하기 때문에, 그대로 두면 Google Sheet 조회와 GPT 호출이 반복된다. 그 부분은 `cache_data`와 `session_state`로 처리하였다.
-
-```python
-# 구글 시트 데이터를 60초 동안 캐시
-@st.cache_data(ttl=60)
-def load_emotion_log_cached():
-    return fl.load_emotion_log()
-
-# 새 마음을 기록하면 캐시를 비우고, GPT 리포트를 다시 만들도록 표시
-success = fl.save_emotion_log(mind_text, em.predict_emotion(mind_text, top_k=1))
-if success:
-    st.cache_data.clear()                      # 시트에서 데이터를 다시 가져오도록
-    st.session_state.init_report_done = False  # GPT 리포트 재생성
-
-# 아직 리포트를 만들지 않았을 때만 GPT API 호출
-if not st.session_state.init_report_done:
-    data = fl.generate_emotion_report_with_gpt(summary, recent_text, 30)
-    st.session_state.report = data
-    st.session_state.init_report_done = True
-```
-
-### 5. 감정 분포 계산 · 시각화
+### 4. 감정 분포 계산 · 시각화
 
 저장된 기록을 집계한 후 6가지 감정의 비율을 구해 HTML/CSS 막대로 보여주었다.
 
@@ -187,40 +178,6 @@ st.markdown(str_html, unsafe_allow_html=True)   # Streamlit 안에 HTML 삽입
 | 학습 환경   | Google Colab (GPT·Claude로 생성한 코드를 활용해 완성)                                              |
 
 **데이터 정제**: 상담 대화 형태의 원본에서 **사용자(사람) 발화(최대 3턴)만 하나의 문장으로 합치고**, 감정 라벨을 `대분류_소분류` 하나로 합쳐 학습용 CSV로 만들었다. 
-
-## 📁 폴더 구조
-
-```text
-01_project_mind/
-├── .streamlit/
-│   ├── config.toml      # 정적 파일 제공 기능 켜기
-│   └── secrets.toml     # Google Apps Script URL, OpenAI API Key (※ 공개 저장소에 올리지 않기)
-├── lora_model/          # LoRA 학습 결과 (adapter, tokenizer, label_map)
-├── static/              # 감정 아이콘 SVG 파일
-├── lib/
-│   ├── emotion.py       # LoRA 모델 로드 및 감정 예측 함수
-│   └── fun_lib.py       # Google Sheet 연동, GPT 리포트, HTML 컴포넌트 함수
-└── main.py              # Streamlit 웹앱 시작 파일
-```
-
-## 🚀 실행 방법
-
-```bash
-conda create -n mind_env python=3.11
-conda activate mind_env
-pip install -r requirements.txt
-streamlit run main.py
-```
-
-`.streamlit/secrets.toml`에 아래 값을 설정한다.
-
-```toml
-[openai]
-api_key = "YOUR_OPENAI_API_KEY"
-
-[google_sheet]
-app_script_url = "YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL"
-```
 
 ## 🧗 어려웠던 점과 해결
 

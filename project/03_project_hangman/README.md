@@ -1,16 +1,14 @@
 # ✍️ AI 손글씨 행맨 - 손으로 쓴 영어 단어 게임
 
-> Streamlit 캔버스에 알파벳을 쓰면 AI가 글자를 인식하고, 그 글자로 영어 단어를 맞히는 행맨 게임이다.
+> 캔버스에 알파벳을 손으로 쓰면 AI가 글자를 인식하고, 그 글자로 영어 단어를 맞히는 행맨 게임이다.
 
 ![AI 손글씨 행맨 화면](../../img/hang_img.png)
-
----
 
 ## 📌 프로젝트 개요
 
 영어 단어를 외울 때 키보드로 알파벳을 고르는 대신 **직접 손으로 글자를 쓰고, 그 글자를 AI가 읽어 주는** 행맨 게임이다. 영어 단어 학습에 손글씨 입력을 결합해, 게임을 즐기면서 AI의 이미지 인식 기능도 체험할 수 있도록 했다.
 
-글자 인식 모델은 EMNIST(손글씨 알파벳·숫자 데이터셋)로 직접 학습한 CNN이다. 중학생·고등학생 수준의 영어 단어 100개와 힌트를 준비했고, 오답 횟수에 따라 행맨 그림이 단계적으로 바뀐다.
+글자 인식 모델은 EMNIST(손글씨 알파벳·숫자 데이터셋)로 직접 학습한 CNN이며 중학생·고등학생 수준의 영어 단어 100개와 힌트를 준비했고, 오답 횟수에 따라 행맨 그림이 단계적으로 바뀐다.
 
 ## 🎯 프로젝트 목표
 
@@ -51,19 +49,28 @@
 [OUTPUT]  단어 진행 상황 / 틀린 횟수 / 행맨 이미지 / 성공·실패 메시지
 ```
 
-## ⭐ 주요 함수 
+## 📁 폴더 구조
 
-* 중요한 함수들은 생성형 AI의 도움을 받아서 작성하였다.
+```text
+03_project_hangman/
+├── lib/
+│   ├── conf.py                         # 문제·모델 불러오기, 세션 관리, 이미지 전처리 함수
+│   ├── hangman_words.json              # 단어 데이터 (난이도 1: 중학생 50개, 난이도 2: 고등학생 50개)
+│   └── emnist_balanced_cnn_0811.keras  # 학습한 손글씨 인식 모델
+├── static/img/                         # 행맨 단계별 이미지 (img_{난이도}{오답횟수}.png)
+├── emnist.ipynb                        # 모델 학습 노트북
+├── app.py                              # Streamlit 웹앱 시작 파일
+└── requirements.txt
+```
 
-| 함수 | 파일 | 역할 |
-|---|---|---|
-| **`preprocess_for_emnist(img_array)`** | `lib/conf.py` | 캔버스 이미지를 EMNIST 형식(28×28, 검은 배경·흰 글씨, 0~1)으로 변환 |
-| **`predict_char(canvas_result)`** | `app.py` | 전처리 → 모델 예측 → 알파벳 클래스 안에서 선택 → 확신도 판단 |
-| **`submit_letter(letter)`** | `app.py` | 중복·종료 후 제출 차단, 정답 여부 판정, 오답 횟수 · 게임 종료 처리 |
-| **`new_game()`** | `app.py` | 단어를 다시 뽑고 진행 상태와 캔버스 초기화 |
-| **`make_session(word)`** | `lib/conf.py` | `st.session_state`에 문제 · 오답 횟수 · 맞힌 글자 · 종료 여부 초기화 |
+## ⭐ 주요 함수
+
+| 함수                                          | 파일            | 역할                                                           |
+| ------------------------------------------- | ------------- | ------------------------------------------------------------ |
+| **`preprocess_for_emnist(img_array)`**      | `lib/conf.py` | 캔버스 이미지를 EMNIST 형식(28×28, 검은 배경·흰 글씨, 0~1)으로 변환              |
+| **`predict_char(canvas_result)`**           | `app.py`      | 전처리 → 모델 예측 → 알파벳 클래스 안에서 선택 → 확신도 판단                        |
+| **`make_session(word)`**                    | `lib/conf.py` | `st.session_state`에 문제 · 오답 횟수 · 맞힌 글자 · 종료 여부 초기화           |
 | **`load_model()`** / **`load_word_data()`** | `lib/conf.py` | `@st.cache_resource` / `@st.cache_data`로 모델과 단어 데이터를 한 번만 로드 |
-| **`display_word(word, guessed_letters)`** | `lib/conf.py` | 맞힌 글자만 보이고 나머지는 `_`로 표시 |
 
 ## 💻 코드 스니펫
 
@@ -86,9 +93,7 @@ cmin, cmax = np.where(cols)[0][[0, -1]]
 cropped = binary[rmin:rmax + 1, cmin:cmax + 1]
 
 # 4. 정사각형으로 패딩 (여백 20%, EMNIST 특유의 여백 재현)
-size = max(cropped.shape)
-pad = int(size * 0.2)
-size += pad * 2
+size = max(cropped.shape); pad = int(size * 0.2); size += pad * 2
 
 # 5. 28x28 리사이즈 → 0~1 범위
 resized = Image.fromarray(square).resize((28, 28), Image.LANCZOS)
@@ -126,29 +131,9 @@ if TRANSPOSE_INPUT:
     model_input = model_input.transpose(0, 2, 1, 3)   # 가로/세로 축 교환
 ```
 
-### 4. 게임 로직 — `submit_letter()`
+### 4. 캔버스 초기화 — `canvas_key`
 
-```python
-def submit_letter(letter):
-    # 게임이 끝났거나 이미 제출한 글자는 처리하지 않음
-    if st.session_state.game_over or letter in st.session_state.guessed_letters:
-        return
-    st.session_state.guessed_letters.append(letter)
-    problem_word = st.session_state.problem["word"]
-
-    if lc.check_letter(problem_word, letter):
-        # 단어의 모든 글자를 맞히면 성공 종료
-        if all(c in st.session_state.guessed_letters for c in problem_word):
-            st.session_state.game_over = True
-    else:
-        st.session_state.wrong_count += 1
-        if st.session_state.wrong_count >= lc.MAX_WRONG_COUNT:   # 오답 5회 → 실패 종료
-            st.session_state.game_over = True
-```
-
-### 5. 캔버스 초기화 — `canvas_key`
-
-제출 · 재시작 할 때마다 캔버스의 이전 글씨를 지우기 위해 st.session_state.canvas_key 번호를 바꿔서 새 캔버스를 만든다.
+캔버스의 `key`를 바꾸면 새 캔버스가 만들어져 이전 글씨가 지워진다. 제출 · 재시작 때마다 번호를 올린다.
 
 ```python
 canvas_result = st_canvas(
@@ -172,29 +157,6 @@ st.rerun()
 | 증강 | RandomRotation · RandomTranslation · RandomZoom |
 | 학습 설정 | Adam, 최대 30 에포크, EarlyStopping · ReduceLROnPlateau · ModelCheckpoint |
 | 결과 | 테스트 정확도 **85.96%** |
-
-## 📁 폴더 구조
-
-```text
-03_project_hangman/
-├── lib/
-│   ├── conf.py                         # 문제·모델 불러오기, 세션 관리, 이미지 전처리 함수
-│   ├── hangman_words.json              # 단어 데이터
-│   └── emnist_balanced_cnn_0811.keras  # 학습한 손글씨 인식 모델
-├── static/img/                         # 행맨 단계별 이미지 (img_{난이도}{오답횟수}.png)
-├── emnist.ipynb                        # 모델 학습 노트북
-├── app.py                              # Streamlit 웹앱 시작 파일
-└── requirements.txt
-```
-
-## 🚀 실행 방법
-
-```bash
-conda create -n hangman_env python=3.11
-conda activate hangman_env
-pip install -r requirements.txt
-streamlit run app.py
-```
 
 ## ⚠️ 한계 · 🔭 향후 계획
 

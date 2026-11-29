@@ -55,6 +55,23 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
 [OUTPUT]  카드뉴스 TOP 6 / 오늘의 핵심 메시지 / 오늘의 단어 / 날짜별 과거 뉴스
 ```
 
+## 📁 폴더 구조
+
+```text
+02_project_ai_article/
+├── .streamlit/
+│   └── config.toml              # 정적 파일(이미지) 제공 기능 켜기
+├── data/                        # 날짜별 TOP 6 뉴스 JSON (YYYY-MM-DD.json)
+├── static/img/                  # 카테고리별 이미지 (1.jpg ~ 11.jpg)
+├── lib/
+│   └── function_lib.py          # RSS 수집, AI 호출, JSON 정제·저장·로드
+├── templates/
+│   └── templates_card_news.py   # CSS·카드뉴스 HTML 렌더링 함수
+├── app.py                       # Streamlit 웹앱 시작 파일
+├── requirements.txt
+└── .env                         # API 키 (※ 공개 저장소에 올리지 않기)
+```
+
 ## ⭐ 주요 함수
 
 | 함수 | 파일 | 역할 |
@@ -198,40 +215,6 @@ st.html(title_html)
 card_html = tp.render_cards(news_list)      # render_card()를 반복 호출해 카드 6개 생성
 st.html(card_html)
 ```
-
-## 📁 폴더 구조
-
-```text
-02_project_ai_article/
-├── .streamlit/
-│   └── config.toml              # 정적 파일(이미지) 제공 기능 켜기
-├── data/                        # 날짜별 TOP 6 뉴스 JSON (YYYY-MM-DD.json)
-├── static/img/                  # 카테고리별 이미지 (1.jpg ~ 11.jpg)
-├── lib/
-│   └── function_lib.py          # RSS 수집, AI 호출, JSON 정제·저장·로드
-├── templates/
-│   └── templates_card_news.py   # CSS·카드뉴스 HTML 렌더링 함수
-├── app.py                       # Streamlit 웹앱 시작 파일
-├── requirements.txt
-└── .env                         # API 키 (※ 공개 저장소에 올리지 않기)
-```
-
-## 🚀 실행 방법
-
-```bash
-conda create -n news_env python=3.11
-conda activate news_env
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-프로젝트 폴더에 `.env` 파일을 만들고 API 키를 설정한다.
-
-```env
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
-```
-
-> 오늘 날짜의 JSON이 `data/`에 없을 때만 API가 호출된다. 이미 있는 날짜는 파일만 읽어 보여준다.
 
 ## ⚖️ 사실 검증과 윤리적 고려
 
