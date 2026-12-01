@@ -57,7 +57,7 @@ img { max-width: 100%; }
 /* ---------- 3. 공통: 섹션 · 제목 · 카드 ---------- */
 .section { padding: clamp(54px, 6vw, 70px) 0; }
 /* 섹션 구성: 제목 묶음(.sec-head) + 내용(.sec-body). 넓은 화면에서는 좌우 2단(아래 '2단 구성' 참고) */
-.sec-body { min-width: 0; margin-top: 94px; }
+.sec-body { min-width: 0; margin-top: clamp(28px, 5vw, 56px); }
 .section-tint { background: var(--bg2); }
 
 /* 작은 라벨 (섹션 번호 · 첫 화면 소개문구) */
