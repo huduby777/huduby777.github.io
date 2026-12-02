@@ -29,7 +29,7 @@ def predict_char(canvas_result):
     rgb = rgba[..., :3].astype("float32")
     alpha = rgba[..., 3:4].astype("float32") / 255.0
 
-    # 투명한 부분은 흰색(255)으로, 불투명한 부분(그린 획)은 원래 RGB(검정)로 합성
+    # 투명한 부분은 흰색(255)으로,불투명한 부분은 원래 RGB를 유지
     composited = (rgb * alpha + 255 * (1 - alpha)).astype("uint8")
     img_array = np.array(Image.fromarray(composited).convert("L")).astype("float32")
 

@@ -1,7 +1,6 @@
 # 🌱 마음 봄 - AI 감정 기록 · 회고 웹앱
 
 > 하루의 마음을 한 문장으로 기록하고, AI가 감정을 분류하고 따뜻한 회고 메시지를 건네주는 감정 케어 Streamlit 웹앱이다.
-
 ![마음 봄 화면](../../img/mind_img.png)
 
 ---
@@ -19,7 +18,7 @@
 ## 🎯 프로젝트 목표
 
 - 감정을 **짧은 문장으로 가볍게 기록**하는 습관을 만들 수 있는 앱 제작
-- 사전 학습된 `klue/roberta-base` 모델(한국어 사전 학습 모델) 에  **직접 Fine-tuning한 한국어 감정 분류 모델(LoRA)** 을 서비스에 적용해 보기 ( 생성형 AI 의 도움으로 해결 )
+- 사전 학습된 `klue/roberta-base` 모델(한국어 사전 학습 모델)에 **직접 Fine-tuning한 한국어 감정 분류 모델(LoRA)** 을 서비스에 적용해 보기 ( 생성형 AI 의 도움으로 해결 )
 - 감정 분류(LoRA)와 문장 생성(GPT)의 **역할을 나눠** 안전하고 따뜻한 메시지 제공
 - Streamlit 재실행 구조에서 **API 호출 횟수를 줄이는 설계**(캐시 · 세션 상태) 경험
 
@@ -46,26 +45,28 @@
 ```text
 [INPUT]   오늘의 감정 문장 입력
    │
-[PROCESS] ① LoRA 감정 분류 모델 → emotion1(대분류), emotion2(세부 감정) 분류
+[PROCESS] ① LoRA 감정 분류 모델 → 60개 라벨 중 1개 예측 (예: 슬픔_우울한)
+   │         → "_" 기준으로 emotion1(대분류) / emotion2(세부 감정) 분리
    │      ② Google Apps Script(doPost)로 Google Sheet에 저장
    │      ③ Google Apps Script(doGet)로 최근 30일 기록 조회 → 감정 비율 계산 (Pandas)
    │      ④ OpenAI API로 공감 레터 · 실천 제안 생성
    │
-[OUTPUT]  감정 분류 결과 / 마음 상태 분포 / 공감 레터 / 작은 실천 제안
+[OUTPUT]  최근 기록(대분류 아이콘) / 마음 상태 분포 / 공감 레터 / 작은 실천 제안
 ```
 
 ## 📁 폴더 구조
 
 ```text
 01_project_mind/
-├── .streamlit/
-│   ├── config.toml      # 정적 파일 제공 기능 켜기
-│   └── secrets.toml     # Google Apps Script URL, OpenAI API Key (※ 공개 저장소에 올리지 않기)
 ├── lora_model/          # LoRA 학습 결과 (adapter, tokenizer, label_map)
-├── static/              # 감정 아이콘 SVG 파일
+├── apps_script/
+│   └── Code.gs          # Google Sheet 저장(doPost) · 최근 30일 조회(doGet)
+├── static/              # 화면 장식용 SVG 아이콘
 ├── lib/
 │   ├── emotion.py       # LoRA 모델 로드 및 감정 예측 함수
 │   └── fun_lib.py       # Google Sheet 연동, GPT 리포트, HTML 컴포넌트 함수
+├── requirements.txt     # 필요 패키지 목록
+├── README.md
 └── main.py              # Streamlit 웹앱 시작 파일
 ```
 
@@ -76,6 +77,7 @@
 | **`predict_emotion(text, top_k)`**                               | `lib/emotion.py` | 문장을 토큰화해 LoRA 모델로 추론하고 확률 상위 `top_k`개 감정 반환        |
 | **`save_emotion_log(txt, lora_data)`**                           | `lib/fun_lib.py` | 감정 분류 결과를 대분류/세부 감정으로 나눠 Apps Script(`doPost`)로 전송 |
 | **`generate_emotion_report_with_gpt(summary, recent_texts, N)`** | `lib/fun_lib.py` | 감정 요약과 최근 문장으로 공감 레터(JSON) 생성                      |
+
 ## 💻 코드 스니펫
 
 ### 1. LoRA 감정 분류 ( AI 활용 ) - `predict_emotion()`
@@ -105,7 +107,7 @@ def predict_emotion(text: str, top_k: int = 3):
             for p, i in zip(top_probs, top_indices)]
 ```
 
-### 2. Google Sheets 저장 - `save_emotion_log()`
+### 2. Google Sheets 저장 - `save_emotion_log()` (요약)
 
 Google Apps Script를 웹앱으로 배포해 Streamlit과 데이터를 주고받는다. `doPost(e)`는 시트에 데이터를 입력하고, `doGet(e)`는 최근 30일 데이터를 JSON으로 반환한다.
 
@@ -150,21 +152,21 @@ return response.output_text   # {"title", "message", "suggestion"} JSON
 
 **LoRA(Low-Rank Adaptation)** 는 기존 가중치는 고정(freeze)하고 옆에 붙인 작은 행렬(어댑터)만 학습하는 **PEFT(파라미터 효율적 미세조정)** 방법이다. 학습 대상 파라미터가 크게 줄어 Colab T4 같은 일반 GPU에서도 학습할 수 있었고, 결과 파일(`adapter_model.safetensors`)도 약 3.7MB로 작다.
 
-| 항목      | 내용                                                                                     |
-| ------- | -------------------------------------------------------------------------------------- |
-| 기반 모델   | `klue/roberta-base`                                                                    |
-| 학습 데이터  | AI Hub 감성대화말뭉치 51,630건 → 60개 레이블 (`대분류_세부감정`, 예: `기쁨_감사하는`)                            |
-| 분류층     | `modules_to_save=classifier` — 마지막 분류층은 어댑터 없이 직접 학습                                   |
-| 학습 환경   | Google Colab (GPT·Claude로 생성한 코드를 활용해 완성)                                              |
+| 항목      | 내용                                                          |
+| ------ | ----------------------------------------------------------- |
+| 기반 모델   | `klue/roberta-base`                                         |
+| 학습 데이터  | AI Hub 감성대화말뭉치 51,630건 → 60개 레이블 (`대분류_세부감정`, 예: `기쁨_감사하는`) |
+| 분류층     | 마지막 분류층(`classifier`)은 어댑터 없이 전체를 직접 학습 (`modules_to_save`) |
+| 학습 환경   | Google Colab (GPT·Claude로 생성한 코드를 활용해 완성)                   |
 
 **데이터 정제**: 상담 대화 형태의 원본에서 **사용자(사람) 발화(최대 3턴)만 하나의 문장으로 합치고**, 감정 라벨을 `대분류_소분류` 하나로 합쳐 학습용 CSV로 만들었다. 
 
 ## 🧗 어려웠던 점과 해결
 
-| 문제                                                             | 해결                                                                |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 학습 데이터(약 5만 건)가 60개 레이블에 부족하고 하드웨어 사양도 한계가 있어 모델 정확도에 한계가 있었다. | 완벽한 분류보다 **스스로 돌아보도록 돕는 방향**으로 목표를 조정하여 결과를 진단이 아닌 "참고용"으로 제시하였다. |
-| Streamlit 재실행으로 불필요한 API 호출 발생하였다.                             | `st.session_state`과 `st.cache_data`를 사용하여 불필요한 호출을 방지하였다.         |
+| 문제                                                             | 해결                                                                                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 학습 데이터(약 5만 건)가 60개 레이블에 부족하고 하드웨어 사양도 한계가 있어 모델 정확도에 한계가 있었다. | 완벽한 분류보다 스스로 돌아보도록 돕는 방향으로 목표를 조정했다. 세부 감정은 화면에 단정적으로 보여주지 않고 대분류(6가지)만 표시했으며, 공감 레터도 진단처럼 말하지 않도록 프롬프트로 제한했다. |
+| Streamlit 재실행으로 불필요한 API 호출이 발생하였다.                            | `st.session_state`와 `st.cache_data`를 사용하여 불필요한 호출을 방지하였다.                                                      |
 
 ## 📝 한계 및 향후 개선
 

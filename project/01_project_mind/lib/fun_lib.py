@@ -146,7 +146,7 @@ def load_emotion_log():
     except Exception as e:
         st.error("구글 시트 데이터를 불러오는 중 오류가 발생했습니다.")
         st.exception(e)
-        return ""
+        return pd.DataFrame()
     
 # 구글 sheet로 데이터 저장
 def save_emotion_log(txt, lora_data, weather=""):
@@ -244,7 +244,7 @@ background-color: orange;
 color: white;
 font-size: 14px;
 font-weight: bold;
-paddiing-left:200px;
+padding-left:200px;
 }
 .st-key-mind_btn button:hover {
 border:white;

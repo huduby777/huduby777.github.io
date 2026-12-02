@@ -49,6 +49,7 @@ with tab1:
             if success:
                 st.cache_data.clear() # google sheet에서 데이터를 다시 받아 올 수 있도록 cache 삭제
                 st.session_state.init_report_done = False # 데이터 입력 후 gpt다시 불러오기
+                
         # 전체 목록 가져오기
         df = load_emotion_log_cached()
         st.markdown(fl.mind_text_list(df),unsafe_allow_html=True)
@@ -78,7 +79,7 @@ with tab2:
             max_emotion = df_emotion.idxmax()
             for key,item in fl.emotion.items():
                 if total_cnt == 0:
-                    cnt,percent = 0
+                    cnt,percent = 0,0
                     summary["top_emotion"] = ""
                     summary["top_ratio"] = 0
                     summary["positive_ratio"] = 0

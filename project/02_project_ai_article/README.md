@@ -10,7 +10,7 @@
 
 AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 중요한 뉴스를 고르고 흐름을 파악하기는 번거롭다. 특히 전문적으로 뉴스를 추적하지는 않지만 AI에 관심이 있는 사람에게는 **핵심 흐름을 빠르게 볼 수 있는 요약 도구**가 필요하다고 느꼈다.
 
-이 프로젝트는 ChatGPT·Gemini·Canva AI를 활용한 **바이브코딩**으로 기획부터 코드, 디자인까지 진행했다. 처음 목표는 매일 오전 10시에 자동 수집하는 스케줄러였지만 구현 부담이 커서 제외하고, **접속했을 때 오늘 날짜의 뉴스 파일이 없으면 그때 1회 수집·생성하는 방식**으로 바꾸었다.
+이 프로젝트는 ChatGPT·Gemini·Canvas AI를 활용한 **바이브코딩**으로 기획부터 코드, 디자인까지 진행했다. 처음 목표는 매일 오전 10시에 자동 수집하는 스케줄러였지만 구현 부담이 커서 제외하고, **접속했을 때 오늘 날짜의 뉴스 파일이 없으면 그때 1회 수집·생성하는 방식**으로 바꾸었다.
 
 ## 🎯 프로젝트 목표
 
@@ -22,13 +22,13 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
 
 ## 🛠 사용 기술
 
-| 구분     | 기술                                             |
-| ------ | ---------------------------------------------- |
-| 언어 / 웹 | `Python` · `Streamlit` · `HTML·CSS`            |
-| 데이터 수집 | `feedparser` ( AI타임즈 RSS )                     |
-| 생성형 AI | `OpenAI API`                                   |
-| 데이터 저장 | `JSON` (날짜별 파일) · `python-dotenv` (API 키 관리)   |
-| 개발 도구  | ChatGPT · Gemini · Canva AI (기획 · 코드 · 디자인 시안) |
+| 구분     | 기술                                              |
+| ------ | ----------------------------------------------- |
+| 언어 / 웹 | `Python` · `Streamlit` · `HTML·CSS`             |
+| 데이터 수집 | `feedparser` ( AI타임즈 RSS )                      |
+| 생성형 AI | `OpenAI API`                                    |
+| 데이터 저장 | `JSON` (날짜별 파일) · `python-dotenv` (API 키 관리)    |
+| 개발 도구  | ChatGPT · Gemini · Canvas AI (기획 · 코드 · 디자인 시안) |
 
 ## ✨ 주요 기능
 
@@ -49,7 +49,7 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
    │      ② 없으면 AI타임즈 RSS 수집 (feedparser, 최대 20개)
    │      ③ 생성형 AI API로 TOP 6 선정 + 요약 + 카테고리 + 윤리 메모 + 오늘의 단어 생성
    │      ④ 응답에서 JSON 외 문자(코드블록 등) 제거 후 data/ 폴더에 저장
-   │         (생성에 실패하면 경고를 보여주고 저장된 날짜의 뉴스를 표시)
+   │         (수집·API 호출 중 오류가 나면 경고를 보여주고 저장된 날짜의 뉴스를 표시)
    │      ⑤ JSON을 읽어 HTML/CSS 카드뉴스로 렌더링
    │
 [OUTPUT]  카드뉴스 TOP 6 / 오늘의 핵심 메시지 / 오늘의 단어 / 날짜별 과거 뉴스
@@ -59,17 +59,15 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
 
 ```text
 02_project_ai_article/
-├── .streamlit/
-│   └── config.toml              # 정적 파일(이미지) 제공 기능 켜기
 ├── data/                        # 날짜별 TOP 6 뉴스 JSON (YYYY-MM-DD.json)
 ├── static/img/                  # 카테고리별 이미지 (1.jpg ~ 11.jpg)
 ├── lib/
 │   └── function_lib.py          # RSS 수집, AI 호출, JSON 정제·저장·로드
 ├── templates/
 │   └── templates_card_news.py   # CSS·카드뉴스 HTML 렌더링 함수
-├── app.py                       # Streamlit 웹앱 시작 파일
+├── README.md
 ├── requirements.txt
-└── .env                         # API 키 (※ 공개 저장소에 올리지 않기)
+└── app.py                       # Streamlit 웹앱 시작 파일  
 ```
 
 ## ⭐ 주요 함수
@@ -153,10 +151,10 @@ return response.output_text
 
 ### 3. 카드뉴스 렌더링 - `render_cards()`
 
-Canvas AI가 만든 HTML 시안의 클래스명을 정리하고 CSS로 분리했다. `app.py`가 헤더 · 카드 · 푸터를 순서대로 출력하며, 카테고리 순서를 번호로 바꿔 `{번호}.jpg` 이미지를 카드에 매칭한다.
+Canvas AI가 만든 HTML 시안의 클래스명을 정리하고 CSS로 분리했다. `app.py`는 헤더 · 카드 · 푸터를 순서대로 출력하고, `render_card()`는 카테고리 목록에서의 순서를 번호로 바꿔 `static/img/{번호}.jpg` 이미지를 카드에 매칭한다.
 
 ```python
-title_html = tp.render_header(today_info)   # 오늘의 핵심 메시지 · 선정 기준
+title_html = tp.render_header(today_info)   # 날짜 · 오늘의 핵심 메시지
 st.html(title_html)
 
 card_html = tp.render_cards(news_list)      # render_card()를 반복 호출해 카드 6개 생성
