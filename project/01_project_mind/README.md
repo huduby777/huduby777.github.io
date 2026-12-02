@@ -1,15 +1,15 @@
 # 🌱 마음 봄 - AI 감정 기록 · 회고 웹앱
 
-> 하루의 마음을 한 문장으로 기록하고, AI가 감정을 분류하고 따뜻한 회고 메시지를 건네주는 감정 케어 웹앱이다.
+> 하루의 마음을 한 문장으로 기록하고, AI가 감정을 분류하고 따뜻한 회고 메시지를 건네주는 감정 케어 Streamlit 웹앱이다.
 
 ![마음 봄 화면](../../img/mind_img.png)
 
-
+---
 ## 📌 프로젝트 개요
 
 학업, 친구 관계, 진로, 가족 갈등 등으로 마음이 힘들어도 자신의 감정을 말로 꺼내거나 정확히 정리하기는 쉽지 않다. 고등학생 딸이 감정적으로 힘들어하는 모습을 보며 **"감정을 기록하고 스스로 돌아볼 수 있는 앱"** 의 필요성을 느껴 학교 과제로 그 prototype을 제작했다.
 
-사용자가 오늘의 기분이나 있었던 일을 입력하면 **직접 학습한 LoRA 감정 분류 모델**이 감정을 분류해 Google Sheets에 저장하고, 최근 30일의 기록을 바탕으로 **OpenAI API**가 부드러운 회고 문장과 작은 실천 제안을 만들어 준다.
+사용자가 오늘의 기분이나 있었던 일을 입력하면 **직접 학습한 LoRA 감정 분류 모델**이 감정을 분류해 Google Sheets에 저장하고, 최근 30일의 기록을 바탕으로 **OpenAI API**가 부드럽고 감성적인 문장과 작은 실천 제안을 만들어 준다.
 
 | 탭 | 설명 |
 |---|---|
@@ -19,7 +19,7 @@
 ## 🎯 프로젝트 목표
 
 - 감정을 **짧은 문장으로 가볍게 기록**하는 습관을 만들 수 있는 앱 제작
-- 사전 학습된 `klue/roberta-base`  모델(한국어 사전 학습 모델) 에  **직접 Fine-tuning한 한국어 감정 분류 모델(LoRA)** 을 서비스에 적용해 보기 ( 생성형 AI 의 도움으로 해결 )
+- 사전 학습된 `klue/roberta-base` 모델(한국어 사전 학습 모델) 에  **직접 Fine-tuning한 한국어 감정 분류 모델(LoRA)** 을 서비스에 적용해 보기 ( 생성형 AI 의 도움으로 해결 )
 - 감정 분류(LoRA)와 문장 생성(GPT)의 **역할을 나눠** 안전하고 따뜻한 메시지 제공
 - Streamlit 재실행 구조에서 **API 호출 횟수를 줄이는 설계**(캐시 · 세션 상태) 경험
 
@@ -75,14 +75,10 @@
 | ---------------------------------------------------------------- | ---------------- | -------------------------------------------------- |
 | **`predict_emotion(text, top_k)`**                               | `lib/emotion.py` | 문장을 토큰화해 LoRA 모델로 추론하고 확률 상위 `top_k`개 감정 반환        |
 | **`save_emotion_log(txt, lora_data)`**                           | `lib/fun_lib.py` | 감정 분류 결과를 대분류/세부 감정으로 나눠 Apps Script(`doPost`)로 전송 |
-| **`load_emotion_log()`**                                         | `lib/fun_lib.py` | Apps Script(`doGet`)에서 최근 30일 기록을 조회               |
 | **`generate_emotion_report_with_gpt(summary, recent_texts, N)`** | `lib/fun_lib.py` | 감정 요약과 최근 문장으로 공감 레터(JSON) 생성                      |
-| **`mind_text_list(df_list)`** / **`letter_box(str_json)`**       | `lib/fun_lib.py` | 최근 기록 카드와 공감 레터 HTML 컴포넌트 생성                       |
-| **`load_emotion_log_cached()`**                                  | `main.py`        | `@st.cache_data(ttl=60)`로 시트 조회 결과를 60초간 재사용       |
-
 ## 💻 코드 스니펫
 
-### 1. LoRA 감정 분류 ( AI 활용 ) — `predict_emotion()`
+### 1. LoRA 감정 분류 ( AI 활용 ) - `predict_emotion()`
 
 기반 모델 위에 학습된 LoRA 어댑터를 붙여 추론하고, 확률이 가장 높은 `top_k`개의 감정을 반환한다. 예측 라벨은 `기쁨_감사하는`처럼 **대분류_세부감정** 형태이다.
 
@@ -109,7 +105,7 @@ def predict_emotion(text: str, top_k: int = 3):
             for p, i in zip(top_probs, top_indices)]
 ```
 
-### 2. Google Sheets 저장 — `save_emotion_log()`
+### 2. Google Sheets 저장 - `save_emotion_log()`
 
 Google Apps Script를 웹앱으로 배포해 Streamlit과 데이터를 주고받는다. `doPost(e)`는 시트에 데이터를 입력하고, `doGet(e)`는 최근 30일 데이터를 JSON으로 반환한다.
 
@@ -129,7 +125,7 @@ def save_emotion_log(txt, lora_data, weather=""):
     return response.status_code == 200
 ```
 
-### 3. OpenAI 공감 레터 — `generate_emotion_report_with_gpt()`
+### 3. OpenAI 공감 레터 - `generate_emotion_report_with_gpt()`
 
 모델에는 **감정 요약과 가장 최근 문장**을 전달하였고, 프롬프트가 지켜야 할 안전 기준을 명시했다.
 
@@ -148,21 +144,6 @@ return response.output_text   # {"title", "message", "suggestion"} JSON
   "message": "최근 감정 흐름에 대한 따뜻한 해석. 2문장 이내.",
   "suggestion": "오늘 바로 해볼 수 있는 작은 실천 제안. 1문장."
 }
-```
-
-### 4. 감정 분포 계산 · 시각화
-
-저장된 기록을 집계한 후 6가지 감정의 비율을 구해 HTML/CSS 막대로 보여주었다.
-
-```python
-df_emotion = df.groupby("emotion1")["emotion2"].count()
-max_emotion = df_emotion.idxmax()               # 가장 많이 나타난 감정
-
-for key, item in fl.emotion.items():            # {"기쁨": "🌞", ...}
-    cnt = df_emotion[key] if key in df_emotion.index else 0
-    percent = int((cnt / total_cnt) * 100)
-    # ... 감정 이름 + 퍼센트 + 막대(width:{percent}%) HTML 생성
-st.markdown(str_html, unsafe_allow_html=True)   # Streamlit 안에 HTML 삽입
 ```
 
 ## 🧠 LoRA 모델 학습

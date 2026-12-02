@@ -1,6 +1,6 @@
 # 📰 오늘의 AI 뉴스 - AI 기반 뉴스 TOP 6 큐레이션 웹앱
 
-> AI타임즈 RSS를 수집하고, 생성형 AI가 오늘 꼭 알아야 할 뉴스 TOP 6를 선정·요약·윤리 검토까지 해서 카드뉴스로 보여주는 Streamlit 웹앱 prototype
+> AI타임즈 RSS를 수집하고, 생성형 AI가 오늘 꼭 알아야 할 뉴스 TOP 6를 선정·요약·윤리 검토까지 해서 카드뉴스로 보여주는 Streamlit 웹앱이다.
 
 ![오늘의 AI 뉴스 화면](../../img/news_img.png)
 
@@ -25,7 +25,7 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
 | 구분     | 기술                                             |
 | ------ | ---------------------------------------------- |
 | 언어 / 웹 | `Python` · `Streamlit` · `HTML·CSS`            |
-| 데이터 수집 | `feedparser` (AI타임즈 RSS)                       |
+| 데이터 수집 | `feedparser` ( AI타임즈 RSS )                     |
 | 생성형 AI | `OpenAI API`                                   |
 | 데이터 저장 | `JSON` (날짜별 파일) · `python-dotenv` (API 키 관리)   |
 | 개발 도구  | ChatGPT · Gemini · Canva AI (기획 · 코드 · 디자인 시안) |
@@ -74,19 +74,14 @@ AI 뉴스는 매일 쏟아지지만, 여러 사이트를 직접 돌아다니며 
 
 ## ⭐ 주요 함수
 
-| 함수 | 파일 | 역할 |
-|---|---|---|
-| **`fetch_news_articles(max_count)`** | `lib/function_lib.py` | RSS에서 기사 제목·링크·요약·발행일을 리스트로 수집 |
-| **`get_top_n_news_data(news_list, top_n)`** | `lib/function_lib.py` | 프롬프트를 만들어 OpenAI API로 TOP N 뉴스(JSON) 생성 |
-| **`clean_json_text(response_text)`** | `lib/function_lib.py` | 코드블록·따옴표 등을 제거하고 순수 JSON만 추출 |
-| **`save_selected_news_json()`** / **`load_selected_news_json()`** | `lib/function_lib.py` | 날짜별 JSON 저장 · 불러오기 (파일이 없거나 깨지면 `None`) |
-| **`get_available_dates(DATA_DIR)`** | `lib/function_lib.py` | 저장된 날짜 목록 → 사이드바 날짜 선택 |
-| **`render_cards(news_list)`** / **`render_card(news)`** | `templates/templates_card_news.py` | 카드뉴스 HTML 생성 (순위·카테고리 배지, 이미지, 키워드, 윤리 박스, 링크) |
-| **`get_css()`** | `templates/templates_card_news.py` | CSS 전체를 문자열로 반환해 `<style>`로 삽입 |
-
+| 함수                                                                | 파일                                 | 역할                                             |
+| ----------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------- |
+| **`fetch_news_articles(max_count)`**                              | `lib/function_lib.py`              | RSS에서 기사 제목·링크·요약·발행일을 리스트로 수집                 |
+| **`get_top_n_news_data(news_list, top_n)`**                       | `lib/function_lib.py`              | 프롬프트를 만들어 OpenAI API로 TOP N 뉴스(JSON) 생성        |
+| **`render_cards(news_list)`** / **`render_card(news)`**           | `templates/templates_card_news.py` | 카드뉴스 HTML 생성 (순위·카테고리 배지, 이미지, 키워드, 윤리 박스, 링크) |
 ## 💻 코드 스니펫
 
-### 1. RSS 수집 — `fetch_news_articles()`
+### 1. RSS 수집 - `fetch_news_articles()`
 
 ```python
 def fetch_news_articles(max_count=20):
@@ -106,7 +101,7 @@ def fetch_news_articles(max_count=20):
 
 RSS는 제목·요약·링크·발행일이 구조화되어 있어 카드뉴스 데이터로 쓰기 좋았다.
 
-### 2. TOP 6 선정 — `get_top_n_news_data()`
+### 2. TOP 6 선정 - `get_top_n_news_data()`
 
 ChatGPT에게 포함할 요소를 알려주고 받은 프롬프트 초안을 다듬어 사용했다. 수집한 뉴스 목록을 JSON으로 프롬프트에 넣어 한 번에 호출한다.
 
@@ -156,55 +151,7 @@ return response.output_text
 }
 ```
 
-### 3. 응답 JSON 정제 — `clean_json_text()`
-
-AI 응답에 ` ```json ` 코드블록, 앞뒤 따옴표, 이스케이프 문자가 섞여 와서 파싱이 실패했다. 코드블록을 제거하고 **첫 `{`부터 마지막 `}`까지만** 잘라 저장한다.
-
-```python
-def clean_json_text(response_text: str) -> str:
-    text = response_text.strip()
-
-    # 응답 전체가 문자열로 감싸진 경우 한 번 풀어줌
-    try:
-        decoded = json.loads(text)
-        if isinstance(decoded, str):
-            text = decoded.strip()
-    except json.JSONDecodeError:
-        pass
-
-    # 마크다운 코드블록 제거
-    text = re.sub(r"^```json\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"^```\s*", "", text)
-    text = re.sub(r"\s*```$", "", text)
-
-    # JSON 시작과 끝만 추출
-    start, end = text.find("{"), text.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("JSON 객체를 찾을 수 없습니다.")
-    return text[start:end + 1]
-```
-
-### 4. 접속 시 1회 생성 · 실패 대비 — `app.py`
-
-오늘 날짜의 JSON이 없을 때만 API를 호출하고, 실패해도 앱이 멈추지 않고 저장된 날짜의 뉴스를 보여준다.
-
-```python
-if search_today not in available_date:
-    try:
-        news_list = lb.fetch_news_articles(max_count=20)          # RSS 수집
-        today_top_news_json = lb.get_top_n_news_data(news_list)   # AI로 TOP 6 선정
-        lb.save_selected_news_json(today_top_news_json, f"data/{search_today}.json")
-        available_date = lb.get_available_dates(DIR_PATH)
-    except Exception as e:
-        st.warning(f"오늘({search_today}) 뉴스 생성에 실패했습니다. 저장된 날짜의 뉴스를 보여드립니다.")
-
-news_list = lb.load_selected_news_json(f"data/{search_today}.json")
-if not news_list:
-    st.error(f"{search_today} 뉴스 데이터를 불러오지 못했습니다.")
-    st.stop()
-```
-
-### 5. 카드뉴스 렌더링 — `render_cards()`
+### 3. 카드뉴스 렌더링 - `render_cards()`
 
 Canvas AI가 만든 HTML 시안의 클래스명을 정리하고 CSS로 분리했다. `app.py`가 헤더 · 카드 · 푸터를 순서대로 출력하며, 카테고리 순서를 번호로 바꿔 `{번호}.jpg` 이미지를 카드에 매칭한다.
 

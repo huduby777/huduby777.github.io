@@ -54,7 +54,7 @@
 원본 EMNIST(byclass, 62개 클래스)는 대문자와 소문자의 모양이 거의 같은 글자(C/c, O/o, S/s 등)도 따로 구분해서 모델이 헷갈리기 쉽다.
 그래서 이런 글자를 대문자 클래스 하나로 합치고 클래스마다 데이터 수를 맞춘 **EMNIST balanced(47개 클래스)** 를 선택해 학습했다.
 
-**데이터셋 구성**
+**< 데이터셋 구성 >**
 
 | 구분 | 클래스 수 |
 | --- | --- |
@@ -62,11 +62,9 @@
 | 대문자 A~Z (모양이 같은 소문자 15개 포함) | 26 |
 | 따로 남긴 소문자 `a b d e f g h n q r t` | 11 |
 | **합계** | **47** |
-
 - 대문자로 합쳐진 소문자: `c i j k l m o p s u v w x y z`
 - 클래스마다 훈련 2,400장, 테스트 400장씩이다. (훈련 112,800장 / 테스트 18,800장)
 - 앱에서는 숫자 클래스를 빼고 알파벳 중에서만 가장 높은 확률의 글자를 골라 소문자로 바꿔 사용한다.
-
 
 ## 📁 폴더 구조
 
@@ -93,7 +91,7 @@
 
 ## 💻 코드 스니펫
 
-### 1. 이미지 전처리 — `preprocess_for_emnist()`
+### 1. 이미지 전처리 - `preprocess_for_emnist()`
 
 캔버스 이미지를 EMNIST 모델이 학습한 형태에 맞춰 데이터를 변환한다.
 
@@ -119,7 +117,7 @@ resized = Image.fromarray(square).resize((28, 28), Image.LANCZOS)
 return (np.array(resized).astype(np.float32) / 255.0).reshape(28, 28, 1)
 ```
 
-### 2. 알파벳만 선택 — `predict_char()`
+### 2. 알파벳만 선택 - `predict_char()`
 
 모델은 숫자까지 47개 클래스를 출력하므로, 손글씨가 숫자로 인식되면 게임에 쓸 수 없다. **숫자 클래스를 제외한 알파벳 클래스 안에서만** 가장 높은 확률을 고르고, 확률 합이 1이 되도록 다시 계산해 확신도(0.4 이상)를 판단한다. 
 
@@ -136,34 +134,6 @@ predicted_char = lc.label_to_char[letter_idx[best]].lower()
 confidence = float(letter_probs[best])
 
 return predicted_char if confidence >= 0.4 else ""   # 확신도가 낮으면 인식하지 않음
-```
-
-### 3. 입력 방향 보정 — `TRANSPOSE_INPUT`
-
-학습 노트북이 EMNIST 이미지를 가로/세로 축을 바꿔(`tf.image.transpose`) 학습시켰기 때문에, 똑바로 쓴 글씨를 그대로 넣으면 인식되지 않았다. 그래서 모델 입력도 같은 방향으로 전치한다.
-
-```python
-TRANSPOSE_INPUT = True   # 방향 보정 없이 다시 학습한 모델이면 False
-
-model_input = lc.preprocess_for_emnist(img_array).reshape(1, 28, 28, 1)
-if TRANSPOSE_INPUT:
-    model_input = model_input.transpose(0, 2, 1, 3)   # 가로/세로 축 교환
-```
-
-### 4. 캔버스 초기화 — `canvas_key`
-
-캔버스의 `key`를 바꾸면 새 캔버스가 만들어져 이전 글씨가 지워진다. 제출 · 재시작 때마다 번호를 올린다.
-
-```python
-canvas_result = st_canvas(
-    stroke_width=10, stroke_color="white", background_color="black",
-    height=210, width=210, drawing_mode="freedraw",
-    key=f"hangman_canvas_{st.session_state.canvas_key}",
-)
-...
-submit_letter(letter)
-st.session_state.canvas_key += 1   # 다음 글자를 위해 캔버스 비우기
-st.rerun()
 ```
 
 ## 🧠 손글씨 인식 모델 학습 — `emnist.ipynb`

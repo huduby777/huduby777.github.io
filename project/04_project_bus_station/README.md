@@ -77,18 +77,23 @@
 
 ## ⭐ 주요 함수
 
-| 함수                                               | 파일       | 역할                                                      |
-| ------------------------------------------------ | -------- | ------------------------------------------------------- |
-| **`bus_list()`** `@st.fragment(run_every="30s")` | `app.py` | API 요청 → DataFrame 가공 → 카드 표시 → 아두이노 전송까지 30초마다 실행      |
-| **`send_arduino(df)`**                           | `app.py` | 상위 2대를 JSON으로 만들어 시리얼로 전송 (`Lock`으로 동시 쓰기 방지)           |
-| **`connect_arduino()`** `@st.cache_resource`     | `app.py` | 시리얼 연결을 한 번만 열어 재사용 (재실행 시 포트 충돌 방지)                    |
-| **`btn_list()`**                                 | `app.py` | 큰 글자 / 작은 글자 모드 전환 버튼 (`st.session_state["font_mode"]`) |
-| **`parseBusList()`**                             | `.ino`   | 수신한 JSON 배열을 파싱해 분 단위로 변환하고 LCD 두 줄에 출력                 |
-| **`loop()`**                                     | `.ino`   | 시리얼 수신 확인 → 줄바꿈까지 읽기 → LCD 갱신                           |
+| 함수                                               | 파일       | 역할                                                 |
+| ------------------------------------------------ | -------- | -------------------------------------------------- |
+| **`bus_list()`** `@st.fragment(run_every="30s")` | `app.py` | API 요청 → DataFrame 가공 → 카드 표시 → 아두이노 전송까지 30초마다 실행 |
+| **`send_arduino(df)`**                           | `app.py` | 상위 2대를 JSON으로 만들어 시리얼로 전송 (`Lock`으로 동시 쓰기 방지)      |
+| **`connect_arduino()`** `@st.cache_resource`     | `app.py` | 시리얼 연결을 한 번만 열어 재사용 (재실행 시 포트 충돌 방지)               |
+| **`parseBusList()`**                             | `.ino`   | 수신한 JSON 배열을 파싱해 분 단위로 변환하고 LCD 두 줄에 출력            |
+## 🧰 준비물
 
+| 구분    | 내용                                             |
+| ----- | ---------------------------------------------- |
+| 보드    | Arduino UNO R4 WiFi                            |
+| 표시 장치 | I2C 방식 LCD 16×2 (주소 `0x27`)                    |
+| 연결    | USB 케이블 (PC ↔ 보드), LCD의 SDA·SCL·5V·GND를 보드에 연결 |
+| 데이터   | 공공데이터포털 TAGO 버스 도착 정보 API 인증키, 도시 코드, 정류소 ID   |
 ## 💻 코드 스니펫
 
-### 1. API 조회와 데이터 가공 — `bus_list()`
+### 1. API 조회와 데이터 가공 - `bus_list()`
 
 `@st.fragment(run_every="30s")`로 도착 정보 영역만 30초마다 다시 조회한다. 응답에 데이터가 **1개일 때는 리스트가 아닌 딕셔너리**로 오기 때문에 리스트로 감싸 DataFrame으로 만든다.
 
@@ -111,15 +116,7 @@ def bus_list():
                .sort_values(by="arrtime").reset_index(drop=True)
 ```
 
-### 2. 웹페이지 표시
-
-| 항목 | 내용 |
-|---|---|
-| 도착 예정 | 초 단위 도착 시간을 `math.ceil(arrtime / 60)`으로 올림해 `약 N분` 표시 |
-| 차량 유형 | 저상버스(보라) · 일반버스(파랑) · 확인 불가(노랑)로 구분 |
-| 곧 도착 | 도착 시간이 60초 이하인 노선을 모아 강조 영역에 표시 |
-| 글자 모드 | `st.session_state`로 작은 글자(2열 카드) / 큰 글자(한 줄 표) 전환 |
-### 3. 아두이노로 전송 — `connect_arduino()` · `send_arduino()`
+### 2. 아두이노로 전송 - `connect_arduino()` · `send_arduino()`
 
 Streamlit은 화면이 다시 실행되므로 `@st.cache_resource`로 연결을 한 번만 열어 재사용하고, `Lock`으로 동시에 쓰지 않게 한다. LCD가 한글을 표시하지 못해 노선명 `부천똑버스`는 `DDOK`으로 바꿔 보낸다.
 
@@ -150,7 +147,7 @@ def send_arduino(df):
  {"routeno":"81","arrtime":420,"arrprevstationcnt":5}]
 ```
 
-### 4. 아두이노 스케치 — `arduino_bus_station.ino`
+### 3. 아두이노 스케치 - `arduino_bus_station.ino`
 
 줄바꿈(`\n`)까지 한 줄을 읽어 `ArduinoJson`으로 파싱하고, 초를 분으로 올려 LCD 한 줄(16자)에 출력한다.
 
@@ -173,34 +170,7 @@ void parseBusList() {
     lcd.print(line.substring(0, 16));        // 16자를 넘으면 잘라서 표시
   }
 }
-
-void loop() {
-  if (Serial.available()) {
-    bus_list = Serial.readStringUntil('\n');
-    if (bus_list.length()) { lcd.clear(); parseBusList(); }
-  }
-  delay(500);
-}
 ```
-
-## 🧰 준비물
-
-| 구분 | 내용 |
-|---|---|
-| 보드 | Arduino UNO R4 WiFi |
-| 표시 장치 | I2C 방식 LCD 16×2 (주소 `0x27`) |
-| 연결 | USB 케이블 (PC ↔ 보드), LCD의 SDA·SCL·5V·GND를 보드에 연결 |
-| 데이터 | 공공데이터포털 TAGO 버스 도착 정보 API 인증키, 도시 코드, 정류소 ID |
-
-## 🚀 실행 방법
-
-### 1. 아두이노
-
-1. Arduino IDE 라이브러리 관리자에서 **ArduinoJson**과 **LiquidCrystal I2C**를 설치한다.
-2. LCD를 보드에 연결한다. I2C 주소는 스케치의 `LiquidCrystal_I2C(0x27,16,2)`와 같아야 한다.
-3. 보드를 선택하고 `arduino_bus_station.ino`를 업로드한다.
-4. **시리얼 모니터는 닫아 둔다.** 열려 있으면 Streamlit이 같은 포트를 열 수 없다.
-
 ## 🔭 향후 계획
 
 - 아두이노 R4 WiFi의 MQTT 데이터 전송 방식을 사용해 보고 싶다.
